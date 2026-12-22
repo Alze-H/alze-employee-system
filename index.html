@@ -105,6 +105,7 @@ body.guest .salary-col{display:none}
 <button class="tab" data-sec="leave" onclick="switchTab(this)">📋 请假审批</button>
 <button class="tab" data-sec="logs" onclick="switchTab(this)">📜 操作日志</button>
 <button class="tab" data-sec="audit" onclick="switchTab(this);runAudit()">🔍 数据审查</button>
+<button class="tab" data-sec="server" onclick="switchTab(this);loadServer()">🖥️ 服务器状态</button>
 </nav>
 <section class="section active" id="sec-overview">
 <div class="toolbar">
@@ -136,6 +137,10 @@ body.guest .salary-col{display:none}
 <section class="section" id="sec-audit">
 <div class="cards" id="auditCards"></div>
 <div class="table-wrap" style="margin-top:1rem"><table><thead><tr><th>级别</th><th>员工</th><th>问题</th></tr></thead><tbody id="auditBody"></tbody></table></div></section>
+<section class="section" id="sec-server">
+<div class="sub" id="serverUpdated" style="color:var(--muted);margin-bottom:1rem">加载中…</div>
+<div class="cards" id="serverCards"></div>
+<button class="btn-ghost" style="margin-top:1rem" onclick="loadServer()">刷新</button></section>
 <div class="modal-bg" id="detailBg"><div class="modal" id="detailCard"></div></div>
 <footer>© 2026 ALZE</footer>
 </div>
@@ -165,7 +170,7 @@ async function doLogin(){
 let guestMode=false;
 async function enterGuest(){
  guestMode=true;document.body.classList.add('guest');document.getElementById('loginBg').classList.add('hide');
- document.querySelectorAll('[data-sec="hr"],[data-sec="finance"],[data-sec="leave"],[data-sec="logs"],[data-sec="audit"]').forEach(b=>b.style.display='none');
+ document.querySelectorAll('[data-sec="hr"],[data-sec="finance"],[data-sec="leave"],[data-sec="logs"],[data-sec="audit"],[data-sec="server"]').forEach(b=>b.style.display='none');
  document.querySelectorAll('header .btn-primary,header .btn-ghost').forEach(b=>{if(b.textContent.includes('新增')||b.textContent.includes('导出'))b.style.display='none';});
  try{employees=await (await fetch('/api/public/employees')).json();}catch(e){employees=[];}
  try{attendance=await (await fetch('/api/public/attendance')).json();}catch(e){attendance=[];}
@@ -239,6 +244,19 @@ function runAudit(){
  const score=Math.max(0,100-errs*10-warns*3-tips);
  document.getElementById('auditCards').innerHTML='<div class="card"><h3>数据健康分</h3><p style="font-size:2rem;color:'+(score>=90?'#2ee66b':score>=70?'#ffc53d':'#ff5c5c')+'">'+score+' 分</p></div><div class="card"><h3>问题统计</h3><p>🔴 错误：'+errs+'<br>🟡 警告：'+warns+'<br>⚪ 提示：'+tips+'</p></div><div class="card"><h3>审查范围</h3><p>员工 '+employees.length+' 人<br>考勤 '+attendance.length+' 条<br>请假 '+leaves.length+' 条</p></div>';
  document.getElementById('auditBody').innerHTML=issues.map(([lv,e,msg])=>'<tr><td style="color:'+(lv==='错误'?'#ff5c5c':lv==='警告'?'#ffc53d':'#a3a3a3')+'">'+lv+'</td><td>'+esc(e.name||'')+'（'+esc(e.id||'')+'）</td><td>'+esc(msg)+'</td></tr>').join('')||'<tr><td colspan="3">🎉 数据全部健康，没有发现问题</td></tr>';
+}
+async function loadServer(){
+ const t0=Date.now();let ok=true;
+ try{await fetch('/api/public/employees');}catch(e){ok=false;}
+ const ms=Date.now()-t0;
+ const dataBytes=new Blob([JSON.stringify(employees)+JSON.stringify(attendance)+JSON.stringify(leaves)]).size;
+ document.getElementById('serverUpdated').textContent='更新于 '+new Date().toLocaleString('zh-CN');
+ document.getElementById('serverCards').innerHTML=
+ '<div class="card"><h3>网站状态</h3><div class="n" style="font-size:1.5rem;font-weight:800"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#2ee66b;box-shadow:0 0 10px #2ee66b;margin-right:.4rem"></span>'+(ok?'运行中':'异常')+'</div><p>接口响应：'+ms+' ms</p></div>'+
+ '<div class="card"><h3>服务器 laoda-server</h3><p>内存 4 GB · CPU 上限 125%<br>磁盘 15 GB<br>节点：Portland, Oregon<br>系统：Ubuntu 24.04</p></div>'+
+ '<div class="card"><h3>数据库（KV）占用</h3><p>当前数据 '+(dataBytes/1024).toFixed(1)+' KB / 免费额度 1 GB<br>员工 '+employees.length+' 人 · 考勤 '+attendance.length+' 条 · 请假 '+leaves.length+' 条</p><div class="bar"><i style="width:'+Math.max(1,dataBytes/1073741824*100)+'%"></i></div></div>'+
+ '<div class="card"><h3>Postgres 数据库</h3><p>内存 256 MB · 磁盘 1 GB<br>节点：亚洲</p></div>'+
+ '<div class="card"><h3>员工分布</h3><p>在职 '+employees.filter(e=>e.status==='在职').length+' · 休假中 '+employees.filter(e=>e.status==='休假中').length+' · 离职 '+employees.filter(e=>e.status==='离职').length+'</p></div>';
 }
 function switchTab(btn){
  document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
