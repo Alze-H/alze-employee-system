@@ -73,6 +73,7 @@ button{transition:transform .12s,opacity .12s}button:hover{opacity:.88}button:ac
 body.guest .op,body.guest #sec-attendance .toolbar,body.guest #minSalary,body.guest #maxSalary{display:none}
 body.guest .salary-col{display:none}
 @media(max-width:640px){.wrap{padding:1rem .7rem 2rem}th,td{padding:.65rem .6rem;font-size:.85rem}h1{font-size:1.2rem}.stat .n{font-size:1.35rem}}
+.status-leave{color:#ffc53d}
 </style>
 </head>
 <body>
@@ -110,7 +111,7 @@ body.guest .salary-col{display:none}
 <select id="deptFilter" onchange="render()"><option value="">全部部门</option></select>
 <input id="minSalary" type="number" placeholder="最低月薪" style="width:110px" oninput="render()">
 <input id="maxSalary" type="number" placeholder="最高月薪" style="width:110px" oninput="render()">
-<select id="statusFilter" onchange="render()"><option value="">全部状态</option><option>在职</option><option>离职</option></select>
+<select id="statusFilter" onchange="render()"><option value="">全部状态</option><option>在职</option><option>休假中</option><option>离职</option></select>
 </div>
 <div class="table-wrap"><table>
 <thead><tr><th>员工号</th><th>姓名</th><th>部门</th><th>职位</th><th>入职日期</th><th class="salary-col">月薪</th><th>状态</th><th>操作</th></tr></thead>
@@ -126,8 +127,8 @@ body.guest .salary-col{display:none}
 <div class="cards" id="attCards"></div>
 <div class="table-wrap" style="margin-top:1rem"><table><thead><tr><th>日期</th><th>员工</th><th>上班</th><th>下班</th><th>状态</th></tr></thead><tbody id="attBody"></tbody></table></div></section>
 <section class="section" id="sec-leave">
-<div class="toolbar"><select id="leaveEmp"></select><input id="leaveDays" type="number" min="1" placeholder="天数" style="width:90px"><input id="leaveReason" placeholder="请假原因" style="flex:1;min-width:140px"><button class="btn-primary" onclick="submitLeave()">提交请假</button></div>
-<div class="table-wrap"><table><thead><tr><th>员工</th><th>天数</th><th>原因</th><th>提交日期</th><th>状态</th><th>操作</th></tr></thead><tbody id="leaveBody"></tbody></table></div></section>
+<div class="toolbar"><select id="leaveEmp"></select><input id="leaveStart" type="date"><span style="align-self:center;color:var(--muted)">至</span><input id="leaveEnd" type="date"><input id="leaveReason" placeholder="请假原因" style="flex:1;min-width:140px"><button class="btn-primary" onclick="submitLeave()">提交请假</button></div>
+<div class="table-wrap"><table><thead><tr><th>员工</th><th>时间段</th><th>天数</th><th>原因</th><th>提交日期</th><th>状态</th><th>操作</th></tr></thead><tbody id="leaveBody"></tbody></table></div></section>
 <section class="section" id="sec-logs">
 <div class="toolbar"><button class="btn-ghost" onclick="exportBackup()">⬇ 导出全部数据备份</button></div>
 <div class="table-wrap"><table><thead><tr><th>时间</th><th>操作</th><th>详情</th></tr></thead><tbody id="logBody"></tbody></table></div></section>
@@ -142,7 +143,7 @@ body.guest .salary-col{display:none}
 <div class="field"><label>入职日期</label><input id="fDate" type="date"></div>
 <div class="field"><label>月薪（元）</label><input id="fSalary" type="number" min="0" placeholder="8000"></div>
 <div class="field"><label>员工照片</label><img class="photo-preview" id="photoPreview" alt=""><input id="fPhoto" type="file" accept="image/*" onchange="previewPhoto(this)"></div>
-<div class="field"><label>状态</label><select id="fStatus"><option>在职</option><option>离职</option></select></div>
+<div class="field"><label>状态</label><select id="fStatus"><option>在职</option><option>休假中</option><option>离职</option></select></div>
 <div class="modal-btns"><button class="btn-ghost" onclick="closeModal()">取消</button><button class="btn-primary" onclick="save()">保存</button></div>
 </div></div>
 <script>
@@ -194,16 +195,16 @@ function renderExtra(){
  const monthRecs=attendance.filter(a=>String(a.date).startsWith(month));
  const lateBy={};monthRecs.forEach(a=>{if(a.late)lateBy[a.name]=(lateBy[a.name]||0)+1;});
  document.getElementById('attCards').innerHTML+='<div class="card"><h3>本月考勤月报</h3><p>打卡记录：'+monthRecs.length+' 条<br>'+(Object.entries(lateBy).map(([n,c])=>esc(n)+' 迟到 '+c+' 次').join('<br>')||'本月无人迟到 🎉')+'</p></div>';
- document.getElementById('leaveBody').innerHTML=leaves.slice().reverse().map(l=>'<tr><td>'+esc(l.name)+'</td><td>'+l.days+'</td><td>'+esc(l.reason)+'</td><td>'+esc(l.date)+'</td><td style="color:'+(l.status==='已批准'?'#2ee66b':l.status==='已驳回'?'#ff5c5c':'#fff')+'">'+esc(l.status)+'</td><td>'+(l.status==='待审批'?'<button class="op" onclick="approveLeave('+l.id+',true)">批准</button><button class="op del" onclick="approveLeave('+l.id+',false)">驳回</button>':'')+'</td></tr>').join('')||'<tr><td colspan="6">暂无请假记录</td></tr>';
+ document.getElementById('leaveBody').innerHTML=leaves.slice().reverse().map(l=>'<tr><td>'+esc(l.name)+'</td><td>'+esc(l.start||l.date)+' ~ '+esc(l.end||l.date)+'</td><td>'+l.days+'</td><td>'+esc(l.reason)+'</td><td>'+esc(l.date)+'</td><td style="color:'+(l.status==='已批准'?'#2ee66b':l.status==='已驳回'?'#ff5c5c':'#fff')+'">'+esc(l.status)+'</td><td>'+(l.status==='待审批'?'<button class="op" onclick="approveLeave('+l.id+',true)">批准</button><button class="op del" onclick="approveLeave('+l.id+',false)">驳回</button>':'')+'</td></tr>').join('')||'<tr><td colspan="7">暂无请假记录</td></tr>';
 }
 async function clockIn(){const id=document.getElementById('attEmp').value;if(!id){alert('请先选择员工');return;}try{const r=await api('POST','/api/attendance',{id:id,type:'in'});alert(r.name+' 上班打卡成功 '+r.in+(r.late?'（迟到）':''));await loadExtra();}catch(e){alert('打卡失败：'+e.message);}}
 async function clockOut(){const id=document.getElementById('attEmp').value;if(!id){alert('请先选择员工');return;}try{const r=await api('POST','/api/attendance',{id:id,type:'out'});alert(r.name+' 下班打卡成功 '+r.out);await loadExtra();}catch(e){alert('打卡失败：'+e.message);}}
-async function submitLeave(){const id=document.getElementById('leaveEmp').value,days=Number(document.getElementById('leaveDays').value||0),reason=document.getElementById('leaveReason').value.trim();if(!id||!days){alert('请选择员工并填写天数');return;}await api('POST','/api/leaves',{id:id,days:days,reason:reason});document.getElementById('leaveReason').value='';loadExtra();}
+async function submitLeave(){const id=document.getElementById('leaveEmp').value,start=document.getElementById('leaveStart').value,end=document.getElementById('leaveEnd').value,reason=document.getElementById('leaveReason').value.trim();if(!id||!start||!end){alert('请选择员工和请假时间段');return;}if(end<start){alert('结束日期不能早于开始日期');return;}const days=Math.round((new Date(end)-new Date(start))/86400000)+1;await api('POST','/api/leaves',{id:id,start:start,end:end,days:days,reason:reason});document.getElementById('leaveReason').value='';loadExtra();}
 async function approveLeave(id,ok){await api('PUT','/api/leaves/'+id,{status:ok?'已批准':'已驳回'});loadExtra();}
 function showDetail(id){const e=employees.find(x=>x.id===id);if(!e)return;
  const years=e.date?Math.max(0,((Date.now()-new Date(e.date))/31557600000)).toFixed(1):'—';
  const photoHtml=e.photo?'<img class="detail-photo" src="'+e.photo+'">':'<div class="photo-placeholder" onclick="addPhotoFor(\''+e.id+'\')">暂无照片<br>点击添加</div>';
- document.getElementById('detailCard').innerHTML='<div style="text-align:center">'+photoHtml+'<h2>'+esc(e.name)+'</h2><p style="color:var(--muted);line-height:2">员工号：'+esc(e.id)+'<br>部门：'+esc(e.dept||'—')+'<br>职位：'+esc(e.role||'—')+'<br>入职日期：'+esc(e.date||'—')+'（'+years+' 年）<br>月薪：'+Number(e.salary||0).toLocaleString()+' 元<br>状态：<span class="'+(e.status==='在职'?'status-on':'status-off')+'">● '+esc(e.status)+'</span></p><div style="display:flex;gap:.7rem;justify-content:center;margin-top:1rem">'+(guestMode?'':'<button class="btn-primary" onclick="document.getElementById(\'detailBg\').classList.remove(\'show\');editEmp(\''+e.id+'\')">编辑资料</button>')+'<button class="btn-ghost" onclick="document.getElementById(\'detailBg\').classList.remove(\'show\')">关闭</button></div></div>';
+ document.getElementById('detailCard').innerHTML='<div style="text-align:center">'+photoHtml+'<h2>'+esc(e.name)+'</h2><p style="color:var(--muted);line-height:2">员工号：'+esc(e.id)+'<br>部门：'+esc(e.dept||'—')+'<br>职位：'+esc(e.role||'—')+'<br>入职日期：'+esc(e.date||'—')+'（'+years+' 年）<br>月薪：'+Number(e.salary||0).toLocaleString()+' 元<br>状态：<span class="'+(e.status==='在职'?'status-on':e.status==='休假中'?'status-leave':'status-off')+'">● '+esc(e.status)+'</span></p><div style="display:flex;gap:.7rem;justify-content:center;margin-top:1rem">'+(guestMode?'':'<button class="btn-primary" onclick="document.getElementById(\'detailBg\').classList.remove(\'show\');editEmp(\''+e.id+'\')">编辑资料</button>')+'<button class="btn-ghost" onclick="document.getElementById(\'detailBg\').classList.remove(\'show\')">关闭</button></div></div>';
  document.getElementById('detailBg').classList.add('show');
 }
 function addPhotoFor(id){document.getElementById('detailBg').classList.remove('show');editEmp(id);setTimeout(()=>document.getElementById('fPhoto').click(),150);}
@@ -245,7 +246,7 @@ function renderSections(){
  const deptSpend=Object.entries(depts).map(([d,arr])=>[d,arr.filter(e=>e.status==='在职').reduce((s,e)=>s+Number(e.salary||0),0)]);
  const maxSpend=Math.max(1,...deptSpend.map(x=>x[1]));
  document.getElementById('salaryChart').innerHTML=deptSpend.map(([d,v])=>'<div style="margin:.7rem 0"><div style="display:flex;justify-content:space-between;font-size:.9rem"><span>'+esc(d)+'</span><span>'+v.toLocaleString()+' 元</span></div><div class="bar"><i style="width:'+Math.round(v/maxSpend*100)+'%"></i></div></div>').join('')||'<p>暂无数据</p>';
- document.getElementById('payrollBody').innerHTML=employees.map(e=>'<tr><td>'+esc(e.id)+'</td><td><strong>'+esc(e.name)+'</strong></td><td>'+esc(e.dept||'—')+'</td><td>'+Number(e.salary||0).toLocaleString()+'</td><td>'+(Number(e.salary||0)*12).toLocaleString()+'</td><td class="'+(e.status==='在职'?'status-on':'status-off')+'">● '+esc(e.status)+'</td></tr>').join('');
+ document.getElementById('payrollBody').innerHTML=employees.map(e=>'<tr><td>'+esc(e.id)+'</td><td><strong>'+esc(e.name)+'</strong></td><td>'+esc(e.dept||'—')+'</td><td>'+Number(e.salary||0).toLocaleString()+'</td><td>'+(Number(e.salary||0)*12).toLocaleString()+'</td><td class="'+(e.status==='在职'?'status-on':e.status==='休假中'?'status-leave':'status-off')+'">● '+esc(e.status)+'</td></tr>').join('');
 }
 function render(){
 const q=document.getElementById('search').value.trim().toLowerCase();
@@ -255,7 +256,7 @@ const depts=[...new Set(employees.map(e=>e.dept).filter(Boolean))];
 document.getElementById('deptFilter').innerHTML='<option value="">全部部门</option>'+depts.map(d=>'<option '+(d===dept?'selected':'')+'>'+esc(d)+'</option>').join('');
 const minS=Number(document.getElementById('minSalary').value||0),maxS=Number(document.getElementById('maxSalary').value||0);
 const list=employees.filter(e=>(!q||(e.name+e.id+e.role).toLowerCase().includes(q))&&(!dept||e.dept===dept)&&(!st||e.status===st)&&(!minS||Number(e.salary)>=minS)&&(!maxS||Number(e.salary)<=maxS));
-document.getElementById('tbody').innerHTML=list.map(e=>'<tr onclick="showDetail(\''+e.id+'\')"><td>'+esc(e.id)+'</td><td><strong>'+esc(e.name)+'</strong></td><td><span class="badge">'+esc(e.dept||'—')+'</span></td><td>'+esc(e.role||'—')+'</td><td>'+esc(e.date||'—')+'</td><td>'+Number(e.salary||0).toLocaleString()+'</td><td class="'+(e.status==='在职'?'status-on':'status-off')+'">● '+esc(e.status)+'</td><td><button class="op" onclick="event.stopPropagation();editEmp(\''+e.id+'\')">编辑</button><button class="op del" onclick="event.stopPropagation();delEmp(\''+e.id+'\')">删除</button></td></tr>').join('');
+document.getElementById('tbody').innerHTML=list.map(e=>'<tr onclick="showDetail(\''+e.id+'\')"><td>'+esc(e.id)+'</td><td><strong>'+esc(e.name)+'</strong></td><td><span class="badge">'+esc(e.dept||'—')+'</span></td><td>'+esc(e.role||'—')+'</td><td>'+esc(e.date||'—')+'</td><td>'+Number(e.salary||0).toLocaleString()+'</td><td class="'+(e.status==='在职'?'status-on':e.status==='休假中'?'status-leave':'status-off')+'">● '+esc(e.status)+'</td><td><button class="op" onclick="event.stopPropagation();editEmp(\''+e.id+'\')">编辑</button><button class="op del" onclick="event.stopPropagation();delEmp(\''+e.id+'\')">删除</button></td></tr>').join('');
 document.getElementById('empty').style.display=list.length?'none':'block';
 document.getElementById('statTotal').textContent=employees.length;
 document.getElementById('statOn').textContent=employees.filter(e=>e.status==='在职').length;
