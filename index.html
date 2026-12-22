@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ALZE 员工管理系统</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#000;--panel:#111;--panel2:#1a1a1a;--fg:#fff;--muted:#a3a3a3;--accent:#fff;--accent2:#d4d4d4;--green:#fff;--red:#fff;--border:rgba(255,255,255,.18)}
+body{background:var(--bg);color:var(--fg);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh}
+.glow{position:fixed;width:55vmax;height:55vmax;border-radius:50%;filter:blur(120px);opacity:.18;pointer-events:none}
+.g1{background:#333;top:-25vmax;left:-15vmax}.g2{background:#222;bottom:-30vmax;right:-15vmax;opacity:.1}
+.wrap{position:relative;max-width:1080px;margin:0 auto;padding:2rem 1.25rem 3rem}
+header{display:flex;flex-wrap:wrap;gap:1rem;align-items:center;justify-content:space-between;margin-bottom:1.5rem}
+.logo{display:flex;align-items:center;gap:.9rem}
+.logo-mark{width:48px;height:48px;border-radius:14px;background:#fff;color:#000;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.8rem}
+h1{font-size:1.5rem}.sub{color:var(--muted);font-size:.85rem;margin-top:.15rem}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1rem;margin-bottom:1.5rem}
+.stat{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:1.1rem}
+.stat .n{font-size:1.8rem;font-weight:800}.stat .l{color:var(--muted);font-size:.85rem;margin-top:.2rem}
+.toolbar{display:flex;flex-wrap:wrap;gap:.7rem;margin-bottom:1rem}
+input,select{background:var(--panel);border:1px solid var(--border);color:var(--fg);border-radius:10px;padding:.65rem .9rem;font-size:.95rem;outline:none}
+input:focus,select:focus{border-color:var(--accent)}
+.search{flex:1;min-width:180px}
+button{border:none;border-radius:10px;padding:.65rem 1.1rem;font-size:.95rem;cursor:pointer;font-weight:600}
+.btn-primary{background:#fff;color:#000}
+.btn-ghost{background:var(--panel2);color:var(--fg);border:1px solid var(--border)}
+.table-wrap{background:var(--panel);border:1px solid var(--border);border-radius:16px;overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:720px}
+th,td{padding:.9rem 1rem;text-align:left;font-size:.93rem;border-bottom:1px solid var(--border)}
+th{color:var(--muted);font-weight:600;background:var(--panel2)}
+tr:last-child td{border-bottom:none}
+.badge{display:inline-block;padding:.2rem .65rem;border-radius:999px;font-size:.8rem;background:rgba(255,255,255,.12);color:#fff}
+.status-on{color:var(--green)}.status-off{color:var(--red)}
+.op{background:none;color:var(--accent2);padding:.2rem .4rem;font-size:.9rem}
+.op.del{color:var(--red)}
+.empty{padding:3rem;text-align:center;color:var(--muted)}
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:1rem;z-index:10}
+.modal-bg.show{display:flex}
+.modal{background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:1.6rem;width:100%;max-width:440px}
+.modal h2{margin-bottom:1.1rem;font-size:1.2rem}
+.field{margin-bottom:.9rem}.field label{display:block;color:var(--muted);font-size:.85rem;margin-bottom:.35rem}
+.field input,.field select{width:100%}
+.modal-btns{display:flex;gap:.7rem;justify-content:flex-end;margin-top:1.2rem}
+footer{margin-top:2rem;color:#55555f;font-size:.8rem;text-align:center}
+
+.login-bg{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:1rem;z-index:50}
+.login-bg.hide{display:none}
+.login-card{background:var(--panel);border:1px solid var(--border);border-radius:20px;padding:2.2rem;width:100%;max-width:380px;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.login-card .logo-mark{margin:0 auto 1rem;width:64px;height:64px;border-radius:18px;font-size:1rem}
+.login-card h2{font-size:1.35rem}.login-card .sub{margin-bottom:1.5rem}
+.login-card .field{text-align:left}
+.login-card .btn-primary{width:100%;padding:.8rem;margin-top:.4rem}
+.login-err{color:var(--red);font-size:.88rem;min-height:1.2em;margin-top:.7rem}
+
+.tabs{display:flex;flex-wrap:wrap;gap:.6rem;margin-bottom:1.2rem}
+.tab{background:var(--panel);border:1px solid var(--border);color:var(--muted);border-radius:999px;padding:.55rem 1.2rem}
+.tab.active{background:#fff;color:#000;color:#fff;border-color:transparent}
+.section{display:none}.section.active{display:block}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:1.2rem}
+.card h3{margin-bottom:.6rem}.card p{color:var(--muted);font-size:.92rem;line-height:1.7}
+.bar{height:8px;border-radius:99px;background:var(--panel2);margin-top:.6rem;overflow:hidden}
+.bar i{display:block;height:100%;background:#fff}
+</style>
+</head>
+<body>
+<div class="glow g1"></div><div class="glow g2"></div>
+<div class="login-bg" id="loginBg"><div class="login-card">
+<div class="logo-mark">ALZE</div><h2>员工管理系统</h2><div class="sub">请登录后继续</div>
+<div class="field"><label>账号</label><input id="loginUser" placeholder="admin" autocomplete="username"></div>
+<div class="field"><label>密码</label><input id="loginPass" type="password" placeholder="请输入密码" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()"></div>
+<button class="btn-primary" onclick="doLogin()">登 录</button>
+<div class="login-err" id="loginErr"></div>
+</div></div>
+<div class="wrap">
+<header>
+<div class="logo"><div class="logo-mark">ALZE</div><div><h1>员工管理系统</h1><div class="sub">ALZE</div></div></div>
+<div style="display:flex;gap:.7rem"><button class="btn-ghost" onclick="exportCSV()">导出 CSV</button><button class="btn-ghost" onclick="doLogout()">退出登录</button><button class="btn-primary" onclick="openModal()">+ 新增员工</button></div>
+</header>
+<section class="stats">
+<div class="stat"><div class="n" id="statTotal">0</div><div class="l">员工总数</div></div>
+<div class="stat"><div class="n" id="statOn">0</div><div class="l">在职</div></div>
+<div class="stat"><div class="n" id="statDept">0</div><div class="l">部门数</div></div>
+<div class="stat"><div class="n" id="statSalary">0</div><div class="l">月薪总支出（元）</div></div>
+</section>
+<nav class="tabs">
+<button class="tab active" data-sec="overview" onclick="switchTab(this)">👥 员工总览</button>
+<button class="tab" data-sec="dept" onclick="switchTab(this)">🏢 部门管理</button>
+<button class="tab" data-sec="hr" onclick="switchTab(this)">🧑‍💼 人事</button>
+<button class="tab" data-sec="finance" onclick="switchTab(this)">💰 财会</button>
+</nav>
+<section class="section active" id="sec-overview">
+<div class="toolbar">
+<input class="search" id="search" placeholder="搜索姓名 / 工号 / 职位…" oninput="render()">
+<select id="deptFilter" onchange="render()"><option value="">全部部门</option></select>
+<select id="statusFilter" onchange="render()"><option value="">全部状态</option><option>在职</option><option>离职</option></select>
+</div>
+<div class="table-wrap"><table>
+<thead><tr><th>员工号</th><th>姓名</th><th>部门</th><th>职位</th><th>入职日期</th><th>月薪</th><th>状态</th><th>操作</th></tr></thead>
+<tbody id="tbody"></tbody>
+</table><div class="empty" id="empty" style="display:none">暂无员工，点击右上角新增一位吧</div></div>
+</section>
+<section class="section" id="sec-dept"><div class="cards" id="deptCards"></div></section>
+<section class="section" id="sec-hr"><div class="cards" id="hrCards"></div></section>
+<section class="section" id="sec-finance"><div class="cards" id="finCards"></div>
+<div class="table-wrap" style="margin-top:1rem"><table><thead><tr><th>员工号</th><th>姓名</th><th>部门</th><th>月薪</th><th>年薪</th><th>状态</th></tr></thead><tbody id="payrollBody"></tbody></table></div></section>
+<footer>© 2026 ALZE</footer>
+</div>
+<div class="modal-bg" id="modalBg"><div class="modal">
+<h2 id="modalTitle">新增员工</h2>
+<div class="field"><label>姓名 *</label><input id="fName" placeholder="如：张三"></div>
+<div class="field"><label>部门</label><input id="fDept" placeholder="如：技术部"></div>
+<div class="field"><label>职位</label><input id="fRole" placeholder="如：前端工程师"></div>
+<div class="field"><label>入职日期</label><input id="fDate" type="date"></div>
+<div class="field"><label>月薪（元）</label><input id="fSalary" type="number" min="0" placeholder="8000"></div>
+<div class="field"><label>状态</label><select id="fStatus"><option>在职</option><option>离职</option></select></div>
+<div class="modal-btns"><button class="btn-ghost" onclick="closeModal()">取消</button><button class="btn-primary" onclick="save()">保存</button></div>
+</div></div>
+<script>
+let employees=[];
+let token=localStorage.getItem('alze-token')||'';
+function authHeaders(){return token?{'authorization':'Bearer '+token}:{};}
+async function doLogin(){
+ const u=document.getElementById('loginUser').value.trim(),pw=document.getElementById('loginPass').value;
+ try{const r=await fetch('/api/login',{method:'POST',headers:Object.assign({'content-type':'application/json'},authHeaders()),body:JSON.stringify({username:u,password:pw})});
+ const d=await r.json(); if(!r.ok)throw new Error(d.error||'登录失败');
+ token=d.token; localStorage.setItem('alze-token',token);
+ document.getElementById('loginBg').classList.add('hide'); load();
+ }catch(e){document.getElementById('loginErr').textContent=e.message;}
+}
+function doLogout(){token='';localStorage.removeItem('alze-token');document.getElementById('loginBg').classList.remove('hide');}
+
+let editingId=null;
+async function load(){try{const r=await fetch('/api/employees',{headers:authHeaders()});if(r.status===401){doLogout();return;}employees=await r.json();}catch(e){employees=[];}render();}
+async function api(method,path,body){const r=await fetch(path,{method:method,headers:Object.assign({'content-type':'application/json'},authHeaders()),body:body?JSON.stringify(body):undefined});if(!r.ok)throw new Error(await r.text());return r.json();}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function switchTab(btn){
+ document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
+ document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+ document.getElementById('sec-'+btn.dataset.sec).classList.add('active');
+}
+function renderSections(){
+ const depts={};
+ employees.forEach(e=>{const d=e.dept||'未分配';(depts[d]=depts[d]||[]).push(e);});
+ const maxDept=Math.max(1,...Object.values(depts).map(a=>a.length));
+ document.getElementById('deptCards').innerHTML=Object.entries(depts).map(([d,arr])=>{
+  const on=arr.filter(e=>e.status==='在职').length;
+  const avg=arr.length?Math.round(arr.reduce((s,e)=>s+Number(e.salary||0),0)/arr.length):0;
+  return '<div class="card"><h3>'+esc(d)+'</h3><p>人数：'+arr.length+'（在职 '+on+'）<br>平均月薪：'+avg.toLocaleString()+' 元</p><div class="bar"><i style="width:'+Math.round(arr.length/maxDept*100)+'%"></i></div></div>';
+ }).join('')||'<div class="card"><p>暂无部门</p></div>';
+ const now=new Date();
+ const thisYear=employees.filter(e=>String(e.date).startsWith(String(now.getFullYear())));
+ const off=employees.filter(e=>e.status!=='在职');
+ const senior=employees.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)))[0];
+ document.getElementById('hrCards').innerHTML=
+  '<div class="card"><h3>入职动态</h3><p>今年入职：'+thisYear.length+' 人<br>在职：'+employees.filter(e=>e.status==='在职').length+' 人<br>离职：'+off.length+' 人</p></div>'+
+  '<div class="card"><h3>资历最深</h3><p>'+(senior?esc(senior.name)+'（'+esc(senior.id)+'）<br>入职日期：'+esc(senior.date):'暂无')+'</p></div>'+
+  '<div class="card"><h3>员工号规则</h3><p>年份 + 三位序号<br>如 2026001、2026002<br>按入职年份自动编号</p></div>';
+ const onList=employees.filter(e=>e.status==='在职');
+ const monthTotal=onList.reduce((s,e)=>s+Number(e.salary||0),0);
+ const avg=onList.length?Math.round(monthTotal/onList.length):0;
+ const top=onList.slice().sort((a,b)=>Number(b.salary)-Number(a.salary))[0];
+ document.getElementById('finCards').innerHTML=
+  '<div class="card"><h3>工资支出</h3><p>月支出：'+monthTotal.toLocaleString()+' 元<br>年支出：'+(monthTotal*12).toLocaleString()+' 元<br>平均月薪：'+avg.toLocaleString()+' 元</p></div>'+
+  '<div class="card"><h3>最高薪资</h3><p>'+(top?esc(top.name)+'（'+esc(top.dept)+'）<br>'+Number(top.salary).toLocaleString()+' 元/月':'暂无')+'</p></div>'+
+  '<div class="card"><h3>各部门月支出</h3><p>'+Object.entries(depts).map(([d,arr])=>esc(d)+'：'+arr.filter(e=>e.status==='在职').reduce((s,e)=>s+Number(e.salary||0),0).toLocaleString()+' 元').join('<br>')+'</p></div>';
+ document.getElementById('payrollBody').innerHTML=employees.map(e=>'<tr><td>'+esc(e.id)+'</td><td><strong>'+esc(e.name)+'</strong></td><td>'+esc(e.dept||'—')+'</td><td>'+Number(e.salary||0).toLocaleString()+'</td><td>'+(Number(e.salary||0)*12).toLocaleString()+'</td><td class="'+(e.status==='在职'?'status-on':'status-off')+'">● '+esc(e.status)+'</td></tr>').join('');
+}
+function render(){
+const q=document.getElementById('search').value.trim().toLowerCase();
+const dept=document.getElementById('deptFilter').value;
+const st=document.getElementById('statusFilter').value;
+const depts=[...new Set(employees.map(e=>e.dept).filter(Boolean))];
+document.getElementById('deptFilter').innerHTML='<option value="">全部部门</option>'+depts.map(d=>'<option '+(d===dept?'selected':'')+'>'+esc(d)+'</option>').join('');
+const list=employees.filter(e=>(!q||(e.name+e.id+e.role).toLowerCase().includes(q))&&(!dept||e.dept===dept)&&(!st||e.status===st));
+document.getElementById('tbody').innerHTML=list.map(e=>'<tr><td>'+esc(e.id)+'</td><td><strong>'+esc(e.name)+'</strong></td><td><span class="badge">'+esc(e.dept||'—')+'</span></td><td>'+esc(e.role||'—')+'</td><td>'+esc(e.date||'—')+'</td><td>'+Number(e.salary||0).toLocaleString()+'</td><td class="'+(e.status==='在职'?'status-on':'status-off')+'">● '+esc(e.status)+'</td><td><button class="op" onclick="editEmp(\''+e.id+'\')">编辑</button><button class="op del" onclick="delEmp(\''+e.id+'\')">删除</button></td></tr>').join('');
+document.getElementById('empty').style.display=list.length?'none':'block';
+document.getElementById('statTotal').textContent=employees.length;
+document.getElementById('statOn').textContent=employees.filter(e=>e.status==='在职').length;
+document.getElementById('statDept').textContent=depts.length;
+document.getElementById('statSalary').textContent=employees.filter(e=>e.status==='在职').reduce((s,e)=>s+Number(e.salary||0),0).toLocaleString();
+renderSections();
+}
+function openModal(){editingId=null;document.getElementById('modalTitle').textContent='新增员工';['fName','fDept','fRole','fSalary'].forEach(i=>document.getElementById(i).value='');document.getElementById('fDate').value=new Date().toISOString().slice(0,10);document.getElementById('fStatus').value='在职';document.getElementById('modalBg').classList.add('show');}
+function closeModal(){document.getElementById('modalBg').classList.remove('show');}
+function editEmp(id){const e=employees.find(x=>x.id===id);if(!e)return;editingId=id;document.getElementById('modalTitle').textContent='编辑员工 '+id;document.getElementById('fName').value=e.name;document.getElementById('fDept').value=e.dept;document.getElementById('fRole').value=e.role;document.getElementById('fDate').value=e.date;document.getElementById('fSalary').value=e.salary;document.getElementById('fStatus').value=e.status;document.getElementById('modalBg').classList.add('show');}
+async function save(){
+const name=document.getElementById('fName').value.trim();if(!name){alert('请填写姓名');return;}
+const data={name:name,dept:document.getElementById('fDept').value.trim(),role:document.getElementById('fRole').value.trim(),date:document.getElementById('fDate').value,salary:Number(document.getElementById('fSalary').value||0),status:document.getElementById('fStatus').value};
+try{if(editingId){await api('PUT','/api/employees/'+editingId,data);}else{await api('POST','/api/employees',data);}closeModal();await load();}catch(e){alert('保存失败：'+e.message);}
+}
+async function delEmp(id){const e=employees.find(x=>x.id===id);if(confirm('确定删除员工 '+e.name+'（'+id+'）吗？')){try{await api('DELETE','/api/employees/'+id);await load();}catch(err){alert('删除失败：'+err.message);}}}
+function exportCSV(){
+const rows=[['工号','姓名','部门','职位','入职日期','月薪','状态']].concat(employees.map(e=>[e.id,e.name,e.dept,e.role,e.date,e.salary,e.status]));
+const csv='\ufeff'+rows.map(r=>r.map(c=>'"'+String(c??'').replace(/"/g,'""')+'"').join(',')).join('\n');
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='employees.csv';a.click();URL.revokeObjectURL(a.href);
+}
+document.getElementById('modalBg').addEventListener('click',function(e){if(e.target.id==='modalBg')closeModal();});
+if(token){document.getElementById('loginBg').classList.add('hide');load();}
+</script>
+</body>
+</html>
