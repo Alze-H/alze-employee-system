@@ -70,7 +70,9 @@ button{transition:transform .12s,opacity .12s}button:hover{opacity:.88}button:ac
 .photo-preview{width:88px;height:88px;border-radius:50%;object-fit:cover;border:2px dashed var(--border);display:block;margin:.4rem auto;background:var(--panel2)}
 .detail-photo{width:120px;height:120px;border-radius:50%;object-fit:cover;border:2px solid var(--border);display:block;margin:0 auto 1rem;background:var(--panel2)}
 .photo-placeholder{width:120px;height:120px;border-radius:50%;border:2px dashed var(--muted);display:flex;align-items:center;justify-content:center;color:var(--muted);margin:0 auto 1rem;cursor:pointer;font-size:.9rem;text-align:center}
-body.guest .op,body.guest #sec-attendance .toolbar{display:none}
+body.guest .op,body.guest #sec-attendance .toolbar,body.guest #minSalary,body.guest #maxSalary{display:none}
+body.guest .salary-col{display:none}
+@media(max-width:640px){.wrap{padding:1rem .7rem 2rem}th,td{padding:.65rem .6rem;font-size:.85rem}h1{font-size:1.2rem}.stat .n{font-size:1.35rem}}
 </style>
 </head>
 <body>
@@ -110,7 +112,7 @@ body.guest .op,body.guest #sec-attendance .toolbar{display:none}
 <select id="statusFilter" onchange="render()"><option value="">全部状态</option><option>在职</option><option>离职</option></select>
 </div>
 <div class="table-wrap"><table>
-<thead><tr><th>员工号</th><th>姓名</th><th>部门</th><th>职位</th><th>入职日期</th><th>月薪</th><th>状态</th><th>操作</th></tr></thead>
+<thead><tr><th>员工号</th><th>姓名</th><th>部门</th><th>职位</th><th>入职日期</th><th class="salary-col">月薪</th><th>状态</th><th>操作</th></tr></thead>
 <tbody id="tbody"></tbody>
 </table><div class="empty" id="empty" style="display:none">暂无员工，点击右上角新增一位吧</div></div>
 </section>
@@ -158,6 +160,8 @@ async function enterGuest(){
  document.querySelectorAll('header .btn-primary,header .btn-ghost').forEach(b=>{if(b.textContent.includes('新增')||b.textContent.includes('导出'))b.style.display='none';});
  try{employees=await (await fetch('/api/public/employees')).json();}catch(e){employees=[];}
  try{attendance=await (await fetch('/api/public/attendance')).json();}catch(e){attendance=[];}
+ document.getElementById('statSalary').textContent=attendance.filter(a=>a.date===new Date().toISOString().slice(0,10)).length;
+ document.querySelectorAll('.stat .l')[3].textContent='今日已打卡（人）';
  render();
 }
 function doLogout(){guestMode=false;document.body.classList.remove('guest');token='';localStorage.removeItem('alze-token');document.getElementById('loginBg').classList.remove('hide');}
@@ -189,7 +193,7 @@ async function approveLeave(id,ok){await api('PUT','/api/leaves/'+id,{status:ok?
 function showDetail(id){const e=employees.find(x=>x.id===id);if(!e)return;
  const years=e.date?Math.max(0,((Date.now()-new Date(e.date))/31557600000)).toFixed(1):'—';
  const photoHtml=e.photo?'<img class="detail-photo" src="'+e.photo+'">':'<div class="photo-placeholder" onclick="addPhotoFor(\''+e.id+'\')">暂无照片<br>点击添加</div>';
- document.getElementById('detailCard').innerHTML='<div style="text-align:center">'+photoHtml+'<h2>'+esc(e.name)+'</h2><p style="color:var(--muted);line-height:2">员工号：'+esc(e.id)+'<br>部门：'+esc(e.dept||'—')+'<br>职位：'+esc(e.role||'—')+'<br>入职日期：'+esc(e.date||'—')+'（'+years+' 年）<br>月薪：'+Number(e.salary||0).toLocaleString()+' 元<br>状态：<span class="'+(e.status==='在职'?'status-on':'status-off')+'">● '+esc(e.status)+'</span></p><div style="display:flex;gap:.7rem;justify-content:center;margin-top:1rem"><button class="btn-primary" onclick="document.getElementById(\'detailBg\').classList.remove(\'show\');editEmp(\''+e.id+'\')">编辑资料</button><button class="btn-ghost" onclick="document.getElementById(\'detailBg\').classList.remove(\'show\')">关闭</button></div></div>';
+ document.getElementById('detailCard').innerHTML='<div style="text-align:center">'+photoHtml+'<h2>'+esc(e.name)+'</h2><p style="color:var(--muted);line-height:2">员工号：'+esc(e.id)+'<br>部门：'+esc(e.dept||'—')+'<br>职位：'+esc(e.role||'—')+'<br>入职日期：'+esc(e.date||'—')+'（'+years+' 年）<br>月薪：'+Number(e.salary||0).toLocaleString()+' 元<br>状态：<span class="'+(e.status==='在职'?'status-on':'status-off')+'">● '+esc(e.status)+'</span></p><div style="display:flex;gap:.7rem;justify-content:center;margin-top:1rem">'+(guestMode?'':'<button class="btn-primary" onclick="document.getElementById(\'detailBg\').classList.remove(\'show\');editEmp(\''+e.id+'\')">编辑资料</button>')+'<button class="btn-ghost" onclick="document.getElementById(\'detailBg\').classList.remove(\'show\')">关闭</button></div></div>';
  document.getElementById('detailBg').classList.add('show');
 }
 function addPhotoFor(id){document.getElementById('detailBg').classList.remove('show');editEmp(id);setTimeout(()=>document.getElementById('fPhoto').click(),150);}
