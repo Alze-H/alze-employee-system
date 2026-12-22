@@ -94,6 +94,8 @@ footer{margin-top:2rem;color:#55555f;font-size:.8rem;text-align:center}
 <div class="toolbar">
 <input class="search" id="search" placeholder="搜索姓名 / 工号 / 职位…" oninput="render()">
 <select id="deptFilter" onchange="render()"><option value="">全部部门</option></select>
+<input id="minSalary" type="number" placeholder="最低月薪" style="width:110px" oninput="render()">
+<input id="maxSalary" type="number" placeholder="最高月薪" style="width:110px" oninput="render()">
 <select id="statusFilter" onchange="render()"><option value="">全部状态</option><option>在职</option><option>离职</option></select>
 </div>
 <div class="table-wrap"><table>
@@ -173,7 +175,8 @@ const dept=document.getElementById('deptFilter').value;
 const st=document.getElementById('statusFilter').value;
 const depts=[...new Set(employees.map(e=>e.dept).filter(Boolean))];
 document.getElementById('deptFilter').innerHTML='<option value="">全部部门</option>'+depts.map(d=>'<option '+(d===dept?'selected':'')+'>'+esc(d)+'</option>').join('');
-const list=employees.filter(e=>(!q||(e.name+e.id+e.role).toLowerCase().includes(q))&&(!dept||e.dept===dept)&&(!st||e.status===st));
+const minS=Number(document.getElementById('minSalary').value||0),maxS=Number(document.getElementById('maxSalary').value||0);
+const list=employees.filter(e=>(!q||(e.name+e.id+e.role).toLowerCase().includes(q))&&(!dept||e.dept===dept)&&(!st||e.status===st)&&(!minS||Number(e.salary)>=minS)&&(!maxS||Number(e.salary)<=maxS));
 document.getElementById('tbody').innerHTML=list.map(e=>'<tr><td>'+esc(e.id)+'</td><td><strong>'+esc(e.name)+'</strong></td><td><span class="badge">'+esc(e.dept||'—')+'</span></td><td>'+esc(e.role||'—')+'</td><td>'+esc(e.date||'—')+'</td><td>'+Number(e.salary||0).toLocaleString()+'</td><td class="'+(e.status==='在职'?'status-on':'status-off')+'">● '+esc(e.status)+'</td><td><button class="op" onclick="editEmp(\''+e.id+'\')">编辑</button><button class="op del" onclick="delEmp(\''+e.id+'\')">删除</button></td></tr>').join('');
 document.getElementById('empty').style.display=list.length?'none':'block';
 document.getElementById('statTotal').textContent=employees.length;
