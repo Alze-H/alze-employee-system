@@ -55,7 +55,7 @@ footer{margin-top:2rem;color:#55555f;font-size:.8rem;text-align:center}
 
 .tabs{display:flex;flex-wrap:wrap;gap:.6rem;margin-bottom:1.2rem}
 .tab{background:var(--panel);border:1px solid var(--border);color:var(--muted);border-radius:999px;padding:.55rem 1.2rem}
-.tab.active{background:#fff;color:#000;color:#fff;border-color:transparent}
+.tab.active{background:#fff;color:#000;border-color:transparent}
 .section{display:none}.section.active{display:block}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem}
 .card{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:1.2rem}
@@ -92,7 +92,7 @@ footer{margin-top:2rem;color:#55555f;font-size:.8rem;text-align:center}
 </nav>
 <section class="section active" id="sec-overview">
 <div class="toolbar">
-<input class="search" id="search" placeholder="搜索姓名 / 工号 / 职位…" oninput="render()">
+<input class="search" id="search" placeholder="搜索姓名 / 员工号 / 职位…" oninput="render()">
 <select id="deptFilter" onchange="render()"><option value="">全部部门</option></select>
 <input id="minSalary" type="number" placeholder="最低月薪" style="width:110px" oninput="render()">
 <input id="maxSalary" type="number" placeholder="最高月薪" style="width:110px" oninput="render()">
