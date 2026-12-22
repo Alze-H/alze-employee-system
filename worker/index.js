@@ -64,6 +64,14 @@ export default{
     return json({error:'不支持的操作'},405);
    }catch(e){return json({error:String(e&&e.message||e)},500);}
   }
+  if(url.pathname==='/api/public/employees'){
+    const list=await loadAll(env);
+    return json(list.map(e=>({id:e.id,name:e.name,dept:e.dept,role:e.role,date:e.date,status:e.status,photo:e.photo||''})));
+  }
+  if(url.pathname==='/api/public/attendance'){
+    const stored=await env.CACHE.get('attendance','json');
+    return json(Array.isArray(stored)?stored:[]);
+  }
   if(url.pathname.startsWith('/api/attendance')||url.pathname.startsWith('/api/leaves')){
    if(!(await checkAuth(request,env)))return json({error:'请先登录'},401);
    try{
