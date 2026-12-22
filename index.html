@@ -102,6 +102,7 @@ body.guest .salary-col{display:none}
 <button class="tab" data-sec="finance" onclick="switchTab(this)">💰 财会</button>
 <button class="tab" data-sec="attendance" onclick="switchTab(this)">🕘 考勤</button>
 <button class="tab" data-sec="leave" onclick="switchTab(this)">📋 请假审批</button>
+<button class="tab" data-sec="logs" onclick="switchTab(this)">📜 操作日志</button>
 </nav>
 <section class="section active" id="sec-overview">
 <div class="toolbar">
@@ -127,6 +128,9 @@ body.guest .salary-col{display:none}
 <section class="section" id="sec-leave">
 <div class="toolbar"><select id="leaveEmp"></select><input id="leaveDays" type="number" min="1" placeholder="天数" style="width:90px"><input id="leaveReason" placeholder="请假原因" style="flex:1;min-width:140px"><button class="btn-primary" onclick="submitLeave()">提交请假</button></div>
 <div class="table-wrap"><table><thead><tr><th>员工</th><th>天数</th><th>原因</th><th>提交日期</th><th>状态</th><th>操作</th></tr></thead><tbody id="leaveBody"></tbody></table></div></section>
+<section class="section" id="sec-logs">
+<div class="toolbar"><button class="btn-ghost" onclick="exportBackup()">⬇ 导出全部数据备份</button></div>
+<div class="table-wrap"><table><thead><tr><th>时间</th><th>操作</th><th>详情</th></tr></thead><tbody id="logBody"></tbody></table></div></section>
 <div class="modal-bg" id="detailBg"><div class="modal" id="detailCard"></div></div>
 <footer>© 2026 ALZE</footer>
 </div>
@@ -156,7 +160,7 @@ async function doLogin(){
 let guestMode=false;
 async function enterGuest(){
  guestMode=true;document.body.classList.add('guest');document.getElementById('loginBg').classList.add('hide');
- document.querySelectorAll('[data-sec="hr"],[data-sec="finance"],[data-sec="leave"]').forEach(b=>b.style.display='none');
+ document.querySelectorAll('[data-sec="hr"],[data-sec="finance"],[data-sec="leave"],[data-sec="logs"]').forEach(b=>b.style.display='none');
  document.querySelectorAll('header .btn-primary,header .btn-ghost').forEach(b=>{if(b.textContent.includes('新增')||b.textContent.includes('导出'))b.style.display='none';});
  try{employees=await (await fetch('/api/public/employees')).json();}catch(e){employees=[];}
  try{attendance=await (await fetch('/api/public/attendance')).json();}catch(e){attendance=[];}
@@ -171,10 +175,11 @@ function previewPhoto(input){const f=input.files[0];if(!f)return;const img=new I
 async function load(){try{const r=await fetch('/api/employees',{headers:authHeaders()});if(r.status===401){doLogout();return;}employees=await r.json();}catch(e){employees=[];}render();}
 async function api(method,path,body){const r=await fetch(path,{method:method,headers:Object.assign({'content-type':'application/json'},authHeaders()),body:body?JSON.stringify(body):undefined});if(!r.ok)throw new Error(await r.text());return r.json();}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-let attendance=[],leaves=[];
+let attendance=[],leaves=[],logs=[];
 async function loadExtra(){
  try{attendance=await (await fetch('/api/attendance',{headers:authHeaders()})).json();}catch(e){attendance=[];}
  try{leaves=await (await fetch('/api/leaves',{headers:authHeaders()})).json();}catch(e){leaves=[];}
+ try{logs=await (await fetch('/api/logs',{headers:authHeaders()})).json();}catch(e){logs=[];}
  renderExtra();
 }
 function renderExtra(){
@@ -184,6 +189,11 @@ function renderExtra(){
  const todayRecs=attendance.filter(a=>a.date===today);
  document.getElementById('attCards').innerHTML='<div class="card"><h3>今日考勤</h3><p>已打卡：'+todayRecs.length+' 人<br>迟到：'+todayRecs.filter(a=>a.late).length+' 人</p></div>';
  document.getElementById('attBody').innerHTML=attendance.slice().reverse().map(a=>'<tr><td>'+esc(a.date)+'</td><td>'+esc(a.name)+'</td><td>'+esc(a.in||'—')+'</td><td>'+esc(a.out||'—')+'</td><td style="color:'+(a.late?'#ff5c5c':'#2ee66b')+'">'+(a.late?'迟到':'正常')+'</td></tr>').join('')||'<tr><td colspan="5">暂无考勤记录</td></tr>';
+ document.getElementById('logBody').innerHTML=logs.slice().reverse().map(l=>'<tr><td>'+esc(l.time)+'</td><td>'+esc(l.action)+'</td><td>'+esc(l.detail)+'</td></tr>').join('')||'<tr><td colspan="3">暂无日志</td></tr>';
+ const month=new Date().toISOString().slice(0,7);
+ const monthRecs=attendance.filter(a=>String(a.date).startsWith(month));
+ const lateBy={};monthRecs.forEach(a=>{if(a.late)lateBy[a.name]=(lateBy[a.name]||0)+1;});
+ document.getElementById('attCards').innerHTML+='<div class="card"><h3>本月考勤月报</h3><p>打卡记录：'+monthRecs.length+' 条<br>'+(Object.entries(lateBy).map(([n,c])=>esc(n)+' 迟到 '+c+' 次').join('<br>')||'本月无人迟到 🎉')+'</p></div>';
  document.getElementById('leaveBody').innerHTML=leaves.slice().reverse().map(l=>'<tr><td>'+esc(l.name)+'</td><td>'+l.days+'</td><td>'+esc(l.reason)+'</td><td>'+esc(l.date)+'</td><td style="color:'+(l.status==='已批准'?'#2ee66b':l.status==='已驳回'?'#ff5c5c':'#fff')+'">'+esc(l.status)+'</td><td>'+(l.status==='待审批'?'<button class="op" onclick="approveLeave('+l.id+',true)">批准</button><button class="op del" onclick="approveLeave('+l.id+',false)">驳回</button>':'')+'</td></tr>').join('')||'<tr><td colspan="6">暂无请假记录</td></tr>';
 }
 async function clockIn(){const id=document.getElementById('attEmp').value;if(!id){alert('请先选择员工');return;}try{const r=await api('POST','/api/attendance',{id:id,type:'in'});alert(r.name+' 上班打卡成功 '+r.in+(r.late?'（迟到）':''));await loadExtra();}catch(e){alert('打卡失败：'+e.message);}}
@@ -197,6 +207,10 @@ function showDetail(id){const e=employees.find(x=>x.id===id);if(!e)return;
  document.getElementById('detailBg').classList.add('show');
 }
 function addPhotoFor(id){document.getElementById('detailBg').classList.remove('show');editEmp(id);setTimeout(()=>document.getElementById('fPhoto').click(),150);}
+function exportBackup(){
+ const data={employees:employees,attendance:attendance,leaves:leaves,exportedAt:new Date().toISOString()};
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='alze-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href);
+}
 function switchTab(btn){
  document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
@@ -218,6 +232,7 @@ function renderSections(){
  document.getElementById('hrCards').innerHTML=
   '<div class="card"><h3>入职动态</h3><p>今年入职：'+thisYear.length+' 人<br>在职：'+employees.filter(e=>e.status==='在职').length+' 人<br>离职：'+off.length+' 人</p></div>'+
   '<div class="card"><h3>资历最深</h3><p>'+(senior?esc(senior.name)+'（'+esc(senior.id)+'）<br>入职日期：'+esc(senior.date):'暂无')+'</p></div>'+
+  '<div class="card"><h3>入职周年提醒</h3><p>'+(employees.filter(e=>e.date&&e.status==='在职').map(e=>{const d=new Date(e.date);const now=new Date();let next=new Date(now.getFullYear(),d.getMonth(),d.getDate());if(next<now)next=new Date(now.getFullYear()+1,d.getMonth(),d.getDate());return [e.name,Math.round((next-now)/86400000)];}).sort((a,b)=>a[1]-b[1]).slice(0,3).map(([n,days])=>esc(n)+'：'+days+' 天后').join('<br>')||'暂无')+'</p></div>'+
   '<div class="card"><h3>员工号规则</h3><p>年份 + 三位序号<br>如 2026001、2026002<br>按入职年份自动编号</p></div>';
  const onList=employees.filter(e=>e.status==='在职');
  const monthTotal=onList.reduce((s,e)=>s+Number(e.salary||0),0);
