@@ -165,15 +165,15 @@ async function loadExtra(){
 }
 function renderExtra(){
  const opts=employees.filter(e=>e.status==='在职').map(e=>'<option value="'+e.id+'">'+esc(e.name)+'（'+e.id+'）</option>').join('');
- document.getElementById('attEmp').innerHTML=opts;document.getElementById('leaveEmp').innerHTML=opts;
+ const curAtt=document.getElementById('attEmp').value,curLeave=document.getElementById('leaveEmp').value;document.getElementById('attEmp').innerHTML=opts;document.getElementById('leaveEmp').innerHTML=opts;if(curAtt)document.getElementById('attEmp').value=curAtt;if(curLeave)document.getElementById('leaveEmp').value=curLeave;
  const today=new Date().toISOString().slice(0,10);
  const todayRecs=attendance.filter(a=>a.date===today);
  document.getElementById('attCards').innerHTML='<div class="card"><h3>今日考勤</h3><p>已打卡：'+todayRecs.length+' 人<br>迟到：'+todayRecs.filter(a=>a.late).length+' 人</p></div>';
  document.getElementById('attBody').innerHTML=attendance.slice().reverse().map(a=>'<tr><td>'+esc(a.date)+'</td><td>'+esc(a.name)+'</td><td>'+esc(a.in||'—')+'</td><td>'+esc(a.out||'—')+'</td><td style="color:'+(a.late?'#ff5c5c':'#2ee66b')+'">'+(a.late?'迟到':'正常')+'</td></tr>').join('')||'<tr><td colspan="5">暂无考勤记录</td></tr>';
  document.getElementById('leaveBody').innerHTML=leaves.slice().reverse().map(l=>'<tr><td>'+esc(l.name)+'</td><td>'+l.days+'</td><td>'+esc(l.reason)+'</td><td>'+esc(l.date)+'</td><td style="color:'+(l.status==='已批准'?'#2ee66b':l.status==='已驳回'?'#ff5c5c':'#fff')+'">'+esc(l.status)+'</td><td>'+(l.status==='待审批'?'<button class="op" onclick="approveLeave('+l.id+',true)">批准</button><button class="op del" onclick="approveLeave('+l.id+',false)">驳回</button>':'')+'</td></tr>').join('')||'<tr><td colspan="6">暂无请假记录</td></tr>';
 }
-async function clockIn(){const id=document.getElementById('attEmp').value;if(!id)return;await api('POST','/api/attendance',{id:id,type:'in'});loadExtra();}
-async function clockOut(){const id=document.getElementById('attEmp').value;if(!id)return;await api('POST','/api/attendance',{id:id,type:'out'});loadExtra();}
+async function clockIn(){const id=document.getElementById('attEmp').value;if(!id){alert('请先选择员工');return;}try{const r=await api('POST','/api/attendance',{id:id,type:'in'});alert(r.name+' 上班打卡成功 '+r.in+(r.late?'（迟到）':''));await loadExtra();}catch(e){alert('打卡失败：'+e.message);}}
+async function clockOut(){const id=document.getElementById('attEmp').value;if(!id){alert('请先选择员工');return;}try{const r=await api('POST','/api/attendance',{id:id,type:'out'});alert(r.name+' 下班打卡成功 '+r.out);await loadExtra();}catch(e){alert('打卡失败：'+e.message);}}
 async function submitLeave(){const id=document.getElementById('leaveEmp').value,days=Number(document.getElementById('leaveDays').value||0),reason=document.getElementById('leaveReason').value.trim();if(!id||!days){alert('请选择员工并填写天数');return;}await api('POST','/api/leaves',{id:id,days:days,reason:reason});document.getElementById('leaveReason').value='';loadExtra();}
 async function approveLeave(id,ok){await api('PUT','/api/leaves/'+id,{status:ok?'已批准':'已驳回'});loadExtra();}
 function showDetail(id){const e=employees.find(x=>x.id===id);if(!e)return;
