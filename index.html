@@ -70,6 +70,7 @@ button{transition:transform .12s,opacity .12s}button:hover{opacity:.88}button:ac
 .photo-preview{width:88px;height:88px;border-radius:50%;object-fit:cover;border:2px dashed var(--border);display:block;margin:.4rem auto;background:var(--panel2)}
 .detail-photo{width:120px;height:120px;border-radius:50%;object-fit:cover;border:2px solid var(--border);display:block;margin:0 auto 1rem;background:var(--panel2)}
 .photo-placeholder{width:120px;height:120px;border-radius:50%;border:2px dashed var(--muted);display:flex;align-items:center;justify-content:center;color:var(--muted);margin:0 auto 1rem;cursor:pointer;font-size:.9rem;text-align:center}
+body.guest .op,body.guest #sec-attendance .toolbar{display:none}
 </style>
 </head>
 <body>
@@ -79,7 +80,7 @@ button{transition:transform .12s,opacity .12s}button:hover{opacity:.88}button:ac
 <div class="field"><label>账号</label><input id="loginUser" placeholder="admin" autocomplete="username"></div>
 <div class="field"><label>密码</label><input id="loginPass" type="password" placeholder="请输入密码" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()"></div>
 <button class="btn-primary" onclick="doLogin()">登 录</button>
-<div class="login-err" id="loginErr"></div>
+<div class="login-err" id="loginErr"></div><button class="btn-ghost" style="width:100%;margin-top:.6rem" onclick="enterGuest()">员工查看（免登录）</button>
 </div></div>
 <div class="wrap">
 <header>
@@ -150,7 +151,16 @@ async function doLogin(){
  document.getElementById('loginBg').classList.add('hide'); load().then(loadExtra);
  }catch(e){document.getElementById('loginErr').textContent=e.message;}
 }
-function doLogout(){token='';localStorage.removeItem('alze-token');document.getElementById('loginBg').classList.remove('hide');}
+let guestMode=false;
+async function enterGuest(){
+ guestMode=true;document.body.classList.add('guest');document.getElementById('loginBg').classList.add('hide');
+ document.querySelectorAll('[data-sec="hr"],[data-sec="finance"],[data-sec="leave"]').forEach(b=>b.style.display='none');
+ document.querySelectorAll('header .btn-primary,header .btn-ghost').forEach(b=>{if(b.textContent.includes('新增')||b.textContent.includes('导出'))b.style.display='none';});
+ try{employees=await (await fetch('/api/public/employees')).json();}catch(e){employees=[];}
+ try{attendance=await (await fetch('/api/public/attendance')).json();}catch(e){attendance=[];}
+ render();
+}
+function doLogout(){guestMode=false;document.body.classList.remove('guest');token='';localStorage.removeItem('alze-token');document.getElementById('loginBg').classList.remove('hide');}
 
 let editingId=null;let photoData='';
 function previewPhoto(input){const f=input.files[0];if(!f)return;const img=new Image();img.onload=()=>{const c=document.createElement('canvas');const s=Math.min(1,300/Math.max(img.width,img.height));c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);photoData=c.toDataURL('image/jpeg',0.82);document.getElementById('photoPreview').src=photoData;};img.src=URL.createObjectURL(f);}
