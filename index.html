@@ -104,6 +104,7 @@ body.guest .salary-col{display:none}
 <button class="tab" data-sec="attendance" onclick="switchTab(this)">🕘 考勤</button>
 <button class="tab" data-sec="leave" onclick="switchTab(this)">📋 请假审批</button>
 <button class="tab" data-sec="logs" onclick="switchTab(this)">📜 操作日志</button>
+<button class="tab" data-sec="audit" onclick="switchTab(this);runAudit()">🔍 数据审查</button>
 </nav>
 <section class="section active" id="sec-overview">
 <div class="toolbar">
@@ -132,6 +133,9 @@ body.guest .salary-col{display:none}
 <section class="section" id="sec-logs">
 <div class="toolbar"><button class="btn-ghost" onclick="exportBackup()">⬇ 导出全部数据备份</button></div>
 <div class="table-wrap"><table><thead><tr><th>时间</th><th>操作</th><th>详情</th></tr></thead><tbody id="logBody"></tbody></table></div></section>
+<section class="section" id="sec-audit">
+<div class="cards" id="auditCards"></div>
+<div class="table-wrap" style="margin-top:1rem"><table><thead><tr><th>级别</th><th>员工</th><th>问题</th></tr></thead><tbody id="auditBody"></tbody></table></div></section>
 <div class="modal-bg" id="detailBg"><div class="modal" id="detailCard"></div></div>
 <footer>© 2026 ALZE</footer>
 </div>
@@ -161,7 +165,7 @@ async function doLogin(){
 let guestMode=false;
 async function enterGuest(){
  guestMode=true;document.body.classList.add('guest');document.getElementById('loginBg').classList.add('hide');
- document.querySelectorAll('[data-sec="hr"],[data-sec="finance"],[data-sec="leave"],[data-sec="logs"]').forEach(b=>b.style.display='none');
+ document.querySelectorAll('[data-sec="hr"],[data-sec="finance"],[data-sec="leave"],[data-sec="logs"],[data-sec="audit"]').forEach(b=>b.style.display='none');
  document.querySelectorAll('header .btn-primary,header .btn-ghost').forEach(b=>{if(b.textContent.includes('新增')||b.textContent.includes('导出'))b.style.display='none';});
  try{employees=await (await fetch('/api/public/employees')).json();}catch(e){employees=[];}
  try{attendance=await (await fetch('/api/public/attendance')).json();}catch(e){attendance=[];}
@@ -211,6 +215,30 @@ function addPhotoFor(id){document.getElementById('detailBg').classList.remove('s
 function exportBackup(){
  const data={employees:employees,attendance:attendance,leaves:leaves,exportedAt:new Date().toISOString()};
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='alze-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href);
+}
+function runAudit(){
+ const issues=[];const ids={};const today=new Date().toISOString().slice(0,10);
+ employees.forEach(e=>{
+  if(ids[e.id])issues.push(['错误',e,'员工号重复']);ids[e.id]=1;
+  if(!e.name)issues.push(['错误',e,'姓名为空']);
+  if(!e.dept)issues.push(['警告',e,'未分配部门']);
+  if(!e.role)issues.push(['警告',e,'未填写职位']);
+  if(!e.date)issues.push(['警告',e,'入职日期为空']);
+  else if(e.date>today)issues.push(['错误',e,'入职日期在未来：'+e.date]);
+  if(e.salary==null||Number(e.salary)<0)issues.push(['错误',e,'月薪异常：'+e.salary]);
+  else if(Number(e.salary)===0&&e.status==='在职')issues.push(['警告',e,'在职但月薪为 0']);
+  else if(Number(e.salary)>100000)issues.push(['警告',e,'月薪异常高：'+Number(e.salary).toLocaleString()]);
+  if(!e.photo)issues.push(['提示',e,'未上传照片']);
+ });
+ attendance.forEach(a=>{
+  const emp=employees.find(e=>e.id===a.empId);
+  if(emp&&emp.status==='离职')issues.push(['警告',emp,'离职员工有考勤记录：'+a.date]);
+  if(a.out&&a.in&&a.out<a.in)issues.push(['错误',emp||{name:a.name,id:a.empId},'下班时间早于上班：'+a.date]);
+ });
+ const errs=issues.filter(i=>i[0]==='错误').length,warns=issues.filter(i=>i[0]==='警告').length,tips=issues.filter(i=>i[0]==='提示').length;
+ const score=Math.max(0,100-errs*10-warns*3-tips);
+ document.getElementById('auditCards').innerHTML='<div class="card"><h3>数据健康分</h3><p style="font-size:2rem;color:'+(score>=90?'#2ee66b':score>=70?'#ffc53d':'#ff5c5c')+'">'+score+' 分</p></div><div class="card"><h3>问题统计</h3><p>🔴 错误：'+errs+'<br>🟡 警告：'+warns+'<br>⚪ 提示：'+tips+'</p></div><div class="card"><h3>审查范围</h3><p>员工 '+employees.length+' 人<br>考勤 '+attendance.length+' 条<br>请假 '+leaves.length+' 条</p></div>';
+ document.getElementById('auditBody').innerHTML=issues.map(([lv,e,msg])=>'<tr><td style="color:'+(lv==='错误'?'#ff5c5c':lv==='警告'?'#ffc53d':'#a3a3a3')+'">'+lv+'</td><td>'+esc(e.name||'')+'（'+esc(e.id||'')+'）</td><td>'+esc(msg)+'</td></tr>').join('')||'<tr><td colspan="3">🎉 数据全部健康，没有发现问题</td></tr>';
 }
 function switchTab(btn){
  document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
