@@ -89,6 +89,8 @@ footer{margin-top:2rem;color:#55555f;font-size:.8rem;text-align:center}
 <button class="tab" data-sec="dept" onclick="switchTab(this)">🏢 部门管理</button>
 <button class="tab" data-sec="hr" onclick="switchTab(this)">🧑‍💼 人事</button>
 <button class="tab" data-sec="finance" onclick="switchTab(this)">💰 财会</button>
+<button class="tab" data-sec="attendance" onclick="switchTab(this)">🕘 考勤</button>
+<button class="tab" data-sec="leave" onclick="switchTab(this)">📋 请假审批</button>
 </nav>
 <section class="section active" id="sec-overview">
 <div class="toolbar">
@@ -105,8 +107,16 @@ footer{margin-top:2rem;color:#55555f;font-size:.8rem;text-align:center}
 </section>
 <section class="section" id="sec-dept"><div class="cards" id="deptCards"></div></section>
 <section class="section" id="sec-hr"><div class="cards" id="hrCards"></div></section>
-<section class="section" id="sec-finance"><div class="cards" id="finCards"></div>
+<section class="section" id="sec-finance"><div class="cards" id="finCards"></div><div class="card" style="margin-top:1rem"><h3>各部门月支出</h3><div id="salaryChart"></div></div>
 <div class="table-wrap" style="margin-top:1rem"><table><thead><tr><th>员工号</th><th>姓名</th><th>部门</th><th>月薪</th><th>年薪</th><th>状态</th></tr></thead><tbody id="payrollBody"></tbody></table></div></section>
+<section class="section" id="sec-attendance">
+<div class="toolbar"><select id="attEmp"></select><button class="btn-primary" onclick="clockIn()">上班打卡</button><button class="btn-ghost" onclick="clockOut()">下班打卡</button></div>
+<div class="cards" id="attCards"></div>
+<div class="table-wrap" style="margin-top:1rem"><table><thead><tr><th>日期</th><th>员工</th><th>上班</th><th>下班</th><th>状态</th></tr></thead><tbody id="attBody"></tbody></table></div></section>
+<section class="section" id="sec-leave">
+<div class="toolbar"><select id="leaveEmp"></select><input id="leaveDays" type="number" min="1" placeholder="天数" style="width:90px"><input id="leaveReason" placeholder="请假原因" style="flex:1;min-width:140px"><button class="btn-primary" onclick="submitLeave()">提交请假</button></div>
+<div class="table-wrap"><table><thead><tr><th>员工</th><th>天数</th><th>原因</th><th>提交日期</th><th>状态</th><th>操作</th></tr></thead><tbody id="leaveBody"></tbody></table></div></section>
+<div class="modal-bg" id="detailBg"><div class="modal" id="detailCard"></div></div>
 <footer>© 2026 ALZE</footer>
 </div>
 <div class="modal-bg" id="modalBg"><div class="modal">
@@ -128,7 +138,7 @@ async function doLogin(){
  try{const r=await fetch('/api/login',{method:'POST',headers:Object.assign({'content-type':'application/json'},authHeaders()),body:JSON.stringify({username:u,password:pw})});
  const d=await r.json(); if(!r.ok)throw new Error(d.error||'登录失败');
  token=d.token; localStorage.setItem('alze-token',token);
- document.getElementById('loginBg').classList.add('hide'); load();
+ document.getElementById('loginBg').classList.add('hide'); load().then(loadExtra);
  }catch(e){document.getElementById('loginErr').textContent=e.message;}
 }
 function doLogout(){token='';localStorage.removeItem('alze-token');document.getElementById('loginBg').classList.remove('hide');}
@@ -137,6 +147,30 @@ let editingId=null;
 async function load(){try{const r=await fetch('/api/employees',{headers:authHeaders()});if(r.status===401){doLogout();return;}employees=await r.json();}catch(e){employees=[];}render();}
 async function api(method,path,body){const r=await fetch(path,{method:method,headers:Object.assign({'content-type':'application/json'},authHeaders()),body:body?JSON.stringify(body):undefined});if(!r.ok)throw new Error(await r.text());return r.json();}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+let attendance=[],leaves=[];
+async function loadExtra(){
+ try{attendance=await (await fetch('/api/attendance',{headers:authHeaders()})).json();}catch(e){attendance=[];}
+ try{leaves=await (await fetch('/api/leaves',{headers:authHeaders()})).json();}catch(e){leaves=[];}
+ renderExtra();
+}
+function renderExtra(){
+ const opts=employees.filter(e=>e.status==='在职').map(e=>'<option value="'+e.id+'">'+esc(e.name)+'（'+e.id+'）</option>').join('');
+ document.getElementById('attEmp').innerHTML=opts;document.getElementById('leaveEmp').innerHTML=opts;
+ const today=new Date().toISOString().slice(0,10);
+ const todayRecs=attendance.filter(a=>a.date===today);
+ document.getElementById('attCards').innerHTML='<div class="card"><h3>今日考勤</h3><p>已打卡：'+todayRecs.length+' 人<br>迟到：'+todayRecs.filter(a=>a.late).length+' 人</p></div>';
+ document.getElementById('attBody').innerHTML=attendance.slice().reverse().map(a=>'<tr><td>'+esc(a.date)+'</td><td>'+esc(a.name)+'</td><td>'+esc(a.in||'—')+'</td><td>'+esc(a.out||'—')+'</td><td style="color:'+(a.late?'#ff5c5c':'#2ee66b')+'">'+(a.late?'迟到':'正常')+'</td></tr>').join('')||'<tr><td colspan="5">暂无考勤记录</td></tr>';
+ document.getElementById('leaveBody').innerHTML=leaves.slice().reverse().map(l=>'<tr><td>'+esc(l.name)+'</td><td>'+l.days+'</td><td>'+esc(l.reason)+'</td><td>'+esc(l.date)+'</td><td style="color:'+(l.status==='已批准'?'#2ee66b':l.status==='已驳回'?'#ff5c5c':'#fff')+'">'+esc(l.status)+'</td><td>'+(l.status==='待审批'?'<button class="op" onclick="approveLeave('+l.id+',true)">批准</button><button class="op del" onclick="approveLeave('+l.id+',false)">驳回</button>':'')+'</td></tr>').join('')||'<tr><td colspan="6">暂无请假记录</td></tr>';
+}
+async function clockIn(){const id=document.getElementById('attEmp').value;if(!id)return;await api('POST','/api/attendance',{id:id,type:'in'});loadExtra();}
+async function clockOut(){const id=document.getElementById('attEmp').value;if(!id)return;await api('POST','/api/attendance',{id:id,type:'out'});loadExtra();}
+async function submitLeave(){const id=document.getElementById('leaveEmp').value,days=Number(document.getElementById('leaveDays').value||0),reason=document.getElementById('leaveReason').value.trim();if(!id||!days){alert('请选择员工并填写天数');return;}await api('POST','/api/leaves',{id:id,days:days,reason:reason});document.getElementById('leaveReason').value='';loadExtra();}
+async function approveLeave(id,ok){await api('PUT','/api/leaves/'+id,{status:ok?'已批准':'已驳回'});loadExtra();}
+function showDetail(id){const e=employees.find(x=>x.id===id);if(!e)return;
+ const years=e.date?Math.max(0,((Date.now()-new Date(e.date))/31557600000)).toFixed(1):'—';
+ document.getElementById('detailCard').innerHTML='<div style="text-align:center"><div class="logo-mark" style="margin:0 auto 1rem;width:72px;height:72px;border-radius:50%;font-size:1.6rem;background:#fff;color:#000;display:flex;align-items:center;justify-content:center;font-weight:800">'+esc(e.name.slice(0,1))+'</div><h2>'+esc(e.name)+'</h2><p style="color:var(--muted);line-height:2">员工号：'+esc(e.id)+'<br>部门：'+esc(e.dept||'—')+'<br>职位：'+esc(e.role||'—')+'<br>入职日期：'+esc(e.date||'—')+'（'+years+' 年）<br>月薪：'+Number(e.salary||0).toLocaleString()+' 元<br>状态：<span class="'+(e.status==='在职'?'status-on':'status-off')+'">● '+esc(e.status)+'</span></p><button class="btn-ghost" style="margin-top:1rem" onclick="document.getElementById(\'detailBg\').classList.remove(\'show\')">关闭</button></div>';
+ document.getElementById('detailBg').classList.add('show');
+}
 function switchTab(btn){
  document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
@@ -167,6 +201,9 @@ function renderSections(){
   '<div class="card"><h3>工资支出</h3><p>月支出：'+monthTotal.toLocaleString()+' 元<br>年支出：'+(monthTotal*12).toLocaleString()+' 元<br>平均月薪：'+avg.toLocaleString()+' 元</p></div>'+
   '<div class="card"><h3>最高薪资</h3><p>'+(top?esc(top.name)+'（'+esc(top.dept)+'）<br>'+Number(top.salary).toLocaleString()+' 元/月':'暂无')+'</p></div>'+
   '<div class="card"><h3>各部门月支出</h3><p>'+Object.entries(depts).map(([d,arr])=>esc(d)+'：'+arr.filter(e=>e.status==='在职').reduce((s,e)=>s+Number(e.salary||0),0).toLocaleString()+' 元').join('<br>')+'</p></div>';
+ const deptSpend=Object.entries(depts).map(([d,arr])=>[d,arr.filter(e=>e.status==='在职').reduce((s,e)=>s+Number(e.salary||0),0)]);
+ const maxSpend=Math.max(1,...deptSpend.map(x=>x[1]));
+ document.getElementById('salaryChart').innerHTML=deptSpend.map(([d,v])=>'<div style="margin:.7rem 0"><div style="display:flex;justify-content:space-between;font-size:.9rem"><span>'+esc(d)+'</span><span>'+v.toLocaleString()+' 元</span></div><div class="bar"><i style="width:'+Math.round(v/maxSpend*100)+'%"></i></div></div>').join('')||'<p>暂无数据</p>';
  document.getElementById('payrollBody').innerHTML=employees.map(e=>'<tr><td>'+esc(e.id)+'</td><td><strong>'+esc(e.name)+'</strong></td><td>'+esc(e.dept||'—')+'</td><td>'+Number(e.salary||0).toLocaleString()+'</td><td>'+(Number(e.salary||0)*12).toLocaleString()+'</td><td class="'+(e.status==='在职'?'status-on':'status-off')+'">● '+esc(e.status)+'</td></tr>').join('');
 }
 function render(){
@@ -183,7 +220,7 @@ document.getElementById('statTotal').textContent=employees.length;
 document.getElementById('statOn').textContent=employees.filter(e=>e.status==='在职').length;
 document.getElementById('statDept').textContent=depts.length;
 document.getElementById('statSalary').textContent=employees.filter(e=>e.status==='在职').reduce((s,e)=>s+Number(e.salary||0),0).toLocaleString();
-renderSections();
+renderSections();renderExtra();
 }
 function openModal(){editingId=null;document.getElementById('modalTitle').textContent='新增员工';['fName','fDept','fRole','fSalary'].forEach(i=>document.getElementById(i).value='');document.getElementById('fDate').value=new Date().toISOString().slice(0,10);document.getElementById('fStatus').value='在职';document.getElementById('modalBg').classList.add('show');}
 function closeModal(){document.getElementById('modalBg').classList.remove('show');}
@@ -200,7 +237,7 @@ const csv='\ufeff'+rows.map(r=>r.map(c=>'"'+String(c??'').replace(/"/g,'""')+'"'
 const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='employees.csv';a.click();URL.revokeObjectURL(a.href);
 }
 document.getElementById('modalBg').addEventListener('click',function(e){if(e.target.id==='modalBg')closeModal();});
-if(token){document.getElementById('loginBg').classList.add('hide');load();}
+if(token){document.getElementById('loginBg').classList.add('hide');load().then(loadExtra);}
 </script>
 </body>
 </html>
