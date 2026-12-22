@@ -62,6 +62,14 @@ footer{margin-top:2rem;color:#55555f;font-size:.8rem;text-align:center}
 .card h3{margin-bottom:.6rem}.card p{color:var(--muted);font-size:.92rem;line-height:1.7}
 .bar{height:8px;border-radius:99px;background:var(--panel2);margin-top:.6rem;overflow:hidden}
 .bar i{display:block;height:100%;background:#fff}
+
+tbody tr{cursor:pointer;transition:background .15s}
+tbody tr:hover{background:rgba(255,255,255,.05)}
+.stat,.card,.table-wrap{box-shadow:0 10px 30px rgba(0,0,0,.35)}
+button{transition:transform .12s,opacity .12s}button:hover{opacity:.88}button:active{transform:scale(.97)}
+.photo-preview{width:88px;height:88px;border-radius:50%;object-fit:cover;border:2px dashed var(--border);display:block;margin:.4rem auto;background:var(--panel2)}
+.detail-photo{width:120px;height:120px;border-radius:50%;object-fit:cover;border:2px solid var(--border);display:block;margin:0 auto 1rem;background:var(--panel2)}
+.photo-placeholder{width:120px;height:120px;border-radius:50%;border:2px dashed var(--muted);display:flex;align-items:center;justify-content:center;color:var(--muted);margin:0 auto 1rem;cursor:pointer;font-size:.9rem;text-align:center}
 </style>
 </head>
 <body>
@@ -126,6 +134,7 @@ footer{margin-top:2rem;color:#55555f;font-size:.8rem;text-align:center}
 <div class="field"><label>职位</label><input id="fRole" placeholder="如：前端工程师"></div>
 <div class="field"><label>入职日期</label><input id="fDate" type="date"></div>
 <div class="field"><label>月薪（元）</label><input id="fSalary" type="number" min="0" placeholder="8000"></div>
+<div class="field"><label>员工照片</label><img class="photo-preview" id="photoPreview" alt=""><input id="fPhoto" type="file" accept="image/*" onchange="previewPhoto(this)"></div>
 <div class="field"><label>状态</label><select id="fStatus"><option>在职</option><option>离职</option></select></div>
 <div class="modal-btns"><button class="btn-ghost" onclick="closeModal()">取消</button><button class="btn-primary" onclick="save()">保存</button></div>
 </div></div>
@@ -143,7 +152,8 @@ async function doLogin(){
 }
 function doLogout(){token='';localStorage.removeItem('alze-token');document.getElementById('loginBg').classList.remove('hide');}
 
-let editingId=null;
+let editingId=null;let photoData='';
+function previewPhoto(input){const f=input.files[0];if(!f)return;const img=new Image();img.onload=()=>{const c=document.createElement('canvas');const s=Math.min(1,300/Math.max(img.width,img.height));c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);photoData=c.toDataURL('image/jpeg',0.82);document.getElementById('photoPreview').src=photoData;};img.src=URL.createObjectURL(f);}
 async function load(){try{const r=await fetch('/api/employees',{headers:authHeaders()});if(r.status===401){doLogout();return;}employees=await r.json();}catch(e){employees=[];}render();}
 async function api(method,path,body){const r=await fetch(path,{method:method,headers:Object.assign({'content-type':'application/json'},authHeaders()),body:body?JSON.stringify(body):undefined});if(!r.ok)throw new Error(await r.text());return r.json();}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -168,9 +178,11 @@ async function submitLeave(){const id=document.getElementById('leaveEmp').value,
 async function approveLeave(id,ok){await api('PUT','/api/leaves/'+id,{status:ok?'已批准':'已驳回'});loadExtra();}
 function showDetail(id){const e=employees.find(x=>x.id===id);if(!e)return;
  const years=e.date?Math.max(0,((Date.now()-new Date(e.date))/31557600000)).toFixed(1):'—';
- document.getElementById('detailCard').innerHTML='<div style="text-align:center"><div class="logo-mark" style="margin:0 auto 1rem;width:72px;height:72px;border-radius:50%;font-size:1.6rem;background:#fff;color:#000;display:flex;align-items:center;justify-content:center;font-weight:800">'+esc(e.name.slice(0,1))+'</div><h2>'+esc(e.name)+'</h2><p style="color:var(--muted);line-height:2">员工号：'+esc(e.id)+'<br>部门：'+esc(e.dept||'—')+'<br>职位：'+esc(e.role||'—')+'<br>入职日期：'+esc(e.date||'—')+'（'+years+' 年）<br>月薪：'+Number(e.salary||0).toLocaleString()+' 元<br>状态：<span class="'+(e.status==='在职'?'status-on':'status-off')+'">● '+esc(e.status)+'</span></p><button class="btn-ghost" style="margin-top:1rem" onclick="document.getElementById(\'detailBg\').classList.remove(\'show\')">关闭</button></div>';
+ const photoHtml=e.photo?'<img class="detail-photo" src="'+e.photo+'">':'<div class="photo-placeholder" onclick="addPhotoFor(\''+e.id+'\')">暂无照片<br>点击添加</div>';
+ document.getElementById('detailCard').innerHTML='<div style="text-align:center">'+photoHtml+'<h2>'+esc(e.name)+'</h2><p style="color:var(--muted);line-height:2">员工号：'+esc(e.id)+'<br>部门：'+esc(e.dept||'—')+'<br>职位：'+esc(e.role||'—')+'<br>入职日期：'+esc(e.date||'—')+'（'+years+' 年）<br>月薪：'+Number(e.salary||0).toLocaleString()+' 元<br>状态：<span class="'+(e.status==='在职'?'status-on':'status-off')+'">● '+esc(e.status)+'</span></p><div style="display:flex;gap:.7rem;justify-content:center;margin-top:1rem"><button class="btn-primary" onclick="document.getElementById(\'detailBg\').classList.remove(\'show\');editEmp(\''+e.id+'\')">编辑资料</button><button class="btn-ghost" onclick="document.getElementById(\'detailBg\').classList.remove(\'show\')">关闭</button></div></div>';
  document.getElementById('detailBg').classList.add('show');
 }
+function addPhotoFor(id){document.getElementById('detailBg').classList.remove('show');editEmp(id);setTimeout(()=>document.getElementById('fPhoto').click(),150);}
 function switchTab(btn){
  document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
@@ -214,7 +226,7 @@ const depts=[...new Set(employees.map(e=>e.dept).filter(Boolean))];
 document.getElementById('deptFilter').innerHTML='<option value="">全部部门</option>'+depts.map(d=>'<option '+(d===dept?'selected':'')+'>'+esc(d)+'</option>').join('');
 const minS=Number(document.getElementById('minSalary').value||0),maxS=Number(document.getElementById('maxSalary').value||0);
 const list=employees.filter(e=>(!q||(e.name+e.id+e.role).toLowerCase().includes(q))&&(!dept||e.dept===dept)&&(!st||e.status===st)&&(!minS||Number(e.salary)>=minS)&&(!maxS||Number(e.salary)<=maxS));
-document.getElementById('tbody').innerHTML=list.map(e=>'<tr><td>'+esc(e.id)+'</td><td><strong>'+esc(e.name)+'</strong></td><td><span class="badge">'+esc(e.dept||'—')+'</span></td><td>'+esc(e.role||'—')+'</td><td>'+esc(e.date||'—')+'</td><td>'+Number(e.salary||0).toLocaleString()+'</td><td class="'+(e.status==='在职'?'status-on':'status-off')+'">● '+esc(e.status)+'</td><td><button class="op" onclick="editEmp(\''+e.id+'\')">编辑</button><button class="op del" onclick="delEmp(\''+e.id+'\')">删除</button></td></tr>').join('');
+document.getElementById('tbody').innerHTML=list.map(e=>'<tr onclick="showDetail(\''+e.id+'\')"><td>'+esc(e.id)+'</td><td><strong>'+esc(e.name)+'</strong></td><td><span class="badge">'+esc(e.dept||'—')+'</span></td><td>'+esc(e.role||'—')+'</td><td>'+esc(e.date||'—')+'</td><td>'+Number(e.salary||0).toLocaleString()+'</td><td class="'+(e.status==='在职'?'status-on':'status-off')+'">● '+esc(e.status)+'</td><td><button class="op" onclick="event.stopPropagation();editEmp(\''+e.id+'\')">编辑</button><button class="op del" onclick="event.stopPropagation();delEmp(\''+e.id+'\')">删除</button></td></tr>').join('');
 document.getElementById('empty').style.display=list.length?'none':'block';
 document.getElementById('statTotal').textContent=employees.length;
 document.getElementById('statOn').textContent=employees.filter(e=>e.status==='在职').length;
@@ -222,12 +234,12 @@ document.getElementById('statDept').textContent=depts.length;
 document.getElementById('statSalary').textContent=employees.filter(e=>e.status==='在职').reduce((s,e)=>s+Number(e.salary||0),0).toLocaleString();
 renderSections();renderExtra();
 }
-function openModal(){editingId=null;document.getElementById('modalTitle').textContent='新增员工';['fName','fDept','fRole','fSalary'].forEach(i=>document.getElementById(i).value='');document.getElementById('fDate').value=new Date().toISOString().slice(0,10);document.getElementById('fStatus').value='在职';document.getElementById('modalBg').classList.add('show');}
+function openModal(){editingId=null;document.getElementById('modalTitle').textContent='新增员工';['fName','fDept','fRole','fSalary'].forEach(i=>document.getElementById(i).value='');document.getElementById('fDate').value=new Date().toISOString().slice(0,10);document.getElementById('fStatus').value='在职';photoData='';document.getElementById('photoPreview').src='';document.getElementById('fPhoto').value='';document.getElementById('modalBg').classList.add('show');}
 function closeModal(){document.getElementById('modalBg').classList.remove('show');}
-function editEmp(id){const e=employees.find(x=>x.id===id);if(!e)return;editingId=id;document.getElementById('modalTitle').textContent='编辑员工 '+id;document.getElementById('fName').value=e.name;document.getElementById('fDept').value=e.dept;document.getElementById('fRole').value=e.role;document.getElementById('fDate').value=e.date;document.getElementById('fSalary').value=e.salary;document.getElementById('fStatus').value=e.status;document.getElementById('modalBg').classList.add('show');}
+function editEmp(id){const e=employees.find(x=>x.id===id);if(!e)return;editingId=id;document.getElementById('modalTitle').textContent='编辑员工 '+id;document.getElementById('fName').value=e.name;document.getElementById('fDept').value=e.dept;document.getElementById('fRole').value=e.role;document.getElementById('fDate').value=e.date;document.getElementById('fSalary').value=e.salary;document.getElementById('fStatus').value=e.status;photoData=e.photo||'';document.getElementById('photoPreview').src=photoData;document.getElementById('fPhoto').value='';document.getElementById('modalBg').classList.add('show');}
 async function save(){
 const name=document.getElementById('fName').value.trim();if(!name){alert('请填写姓名');return;}
-const data={name:name,dept:document.getElementById('fDept').value.trim(),role:document.getElementById('fRole').value.trim(),date:document.getElementById('fDate').value,salary:Number(document.getElementById('fSalary').value||0),status:document.getElementById('fStatus').value};
+const data={name:name,dept:document.getElementById('fDept').value.trim(),role:document.getElementById('fRole').value.trim(),date:document.getElementById('fDate').value,salary:Number(document.getElementById('fSalary').value||0),status:document.getElementById('fStatus').value,photo:photoData};
 try{if(editingId){await api('PUT','/api/employees/'+editingId,data);}else{await api('POST','/api/employees',data);}closeModal();await load();}catch(e){alert('保存失败：'+e.message);}
 }
 async function delEmp(id){const e=employees.find(x=>x.id===id);if(confirm('确定删除员工 '+e.name+'（'+id+'）吗？')){try{await api('DELETE','/api/employees/'+id);await load();}catch(err){alert('删除失败：'+err.message);}}}
